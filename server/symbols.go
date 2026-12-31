@@ -891,10 +891,7 @@ func (w *Workspace) GetFaustDSPDir() string {
 	cmd.Stdout = &output
 
 	_ = cmd.Run()
-	faustDSPDirPath := output.String()
-	// Remove \n at the end
-	faustDSPDirPath = faustDSPDirPath[:len(faustDSPDirPath)-1]
-	return faustDSPDirPath
+	return strings.TrimSpace(output.String())
 }
 
 // Resolves a given file path like the Faust compiler does when it has to import a file
