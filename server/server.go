@@ -55,7 +55,10 @@ type Server struct {
 	tempDir util.Path
 
 	// Diagnostic Channel
-	diagChan chan transport.PublishDiagnosticsParams
+	diagChan          chan transport.PublishDiagnosticsParams
+	diagCtx           context.Context
+	cancelDiagnostics context.CancelFunc
+	diagnosticsDone   chan struct{}
 }
 
 // Initialize Server
@@ -79,6 +82,8 @@ func (s *Server) Init(transp transport.TransportMethod) {
 // Might be pointless ?
 // Wanted a way to handle both cancel and ending gracefully from the loop go routine while handling or logging possible errors
 func (s *Server) Run(ctx context.Context) error {
+	s.startDiagnostics(ctx)
+	defer s.stopDiagnostics()
 	var returnError error
 	end := make(chan error, 1)
 	go s.Loop(ctx, end)

@@ -60,9 +60,19 @@ func IsLibFile(path util.Path) bool {
 	return ext == ".lib"
 }
 
+func (workspace *Workspace) TempWorkspacePath() util.Path {
+	workspaceName := filepath.Base(filepath.Clean(workspace.Root))
+	return filepath.Join(workspace.tempDir, workspaceName)
+}
+
 func (workspace *Workspace) TempDirPath(filePath util.Path) util.Path {
-	result := filepath.Join(workspace.tempDir, filePath)
-	return result
+	relPath, err := filepath.Rel(workspace.Root, filePath)
+	if err != nil {
+		logging.Logger.Error("Couldn't make workspace path relative", "root", workspace.Root, "path", filePath, "error", err)
+		return ""
+	}
+
+	return filepath.Join(workspace.TempWorkspacePath(), relPath)
 }
 
 func (workspace *Workspace) Init(ctx context.Context, s *Server) {
@@ -75,7 +85,7 @@ func (workspace *Workspace) Init(ctx context.Context, s *Server) {
 	// Replicate Workspace in our Temp Dir by copying
 	logging.Logger.Info("Current workspace root", "path", workspace.Root)
 
-	tempWorkspacePath := filepath.Join(s.tempDir, workspace.Root)
+	tempWorkspacePath := workspace.TempWorkspacePath()
 	err := cp.Copy(workspace.Root, tempWorkspacePath)
 	if err != nil {
 		logging.Logger.Error("Copying file error", "error", err)
@@ -276,7 +286,7 @@ func (workspace *Workspace) HandleDiskEvent(event fsnotify.Event, s *Server, wat
 		} else {
 			// Rename Create
 			oldFileRelPath := event.RenamedFrom[len(workspace.Root)+1:]
-			oldTempPath := filepath.Join(workspace.tempDir, workspace.Root, oldFileRelPath)
+			oldTempPath := filepath.Join(workspace.TempWorkspacePath(), oldFileRelPath)
 
 			if util.IsValidPath(tempDirFilePath) && util.IsValidPath(oldTempPath) {
 				err := os.Rename(oldTempPath, tempDirFilePath)
@@ -311,9 +321,6 @@ func (workspace *Workspace) HandleDiskEvent(event fsnotify.Event, s *Server, wat
 }
 
 func (workspace *Workspace) HandleEditorEvent(change TDEvent, s *Server) {
-	// Temporary Directory
-	tempDir := s.tempDir
-
 	// Path of File that this Event affected
 	origFilePath := change.Path
 
@@ -328,7 +335,7 @@ func (workspace *Workspace) HandleEditorEvent(change TDEvent, s *Server) {
 		logging.Logger.Error("File should've been in File Store.", "path", origFilePath)
 	}
 
-	tempDirFilePath := filepath.Join(tempDir, origFilePath) // Construct the temporary file path
+	tempDirFilePath := workspace.TempDirPath(origFilePath) // Construct the temporary file path
 	switch change.Type {
 	case TDOpen:
 		// Ensure directory exists before creating file. This mirrors the workspace's directory structure in the temp directory.
@@ -400,7 +407,7 @@ func (w *Workspace) DiagnoseFile(path util.Path, s *Server) {
 		params := s.Files.TSDiagnostics(path)
 		logging.Logger.Info("Got Diagnose File", "params", params)
 		if params.URI != "" {
-			s.diagChan <- params
+			s.queueDiagnostics(params)
 		}
 		if len(params.Diagnostics) == 0 {
 			// Compiler Diagnostics if exists

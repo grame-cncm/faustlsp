@@ -70,7 +70,6 @@ func Initialize(ctx context.Context, s *Server, par json.RawMessage) (json.RawMe
 func Initialized(ctx context.Context, s *Server, par json.RawMessage) error {
 
 	s.Status = Running
-	go s.GenerateDiagnostics()
 	s.Files.Init(ctx, *s.Capabilities.PositionEncoding)
 	s.Store.Files = &s.Files
 	s.Store.Dependencies = NewDependencyGraph()
@@ -91,6 +90,7 @@ func Initialized(ctx context.Context, s *Server, par json.RawMessage) error {
 // Shutdown Handler
 func ShutdownEnd(ctx context.Context, s *Server, par json.RawMessage) (json.RawMessage, error) {
 	s.Status = Shutdown
+ s.stopDiagnostics()
 	// Some Clients end the server right after sending shutdown like emacs lsp-mode
 	// Remove Temp Dir just in case
 	os.RemoveAll(s.tempDir)

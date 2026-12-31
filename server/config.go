@@ -56,7 +56,7 @@ func (w *Workspace) sendCompilerDiagnostics(s *Server) {
 					URI:         transport.DocumentURI(uri),
 					Diagnostics: diagnosticErrors,
 				}
-				s.diagChan <- d
+				s.queueDiagnostics(d)
 			}
 		}
 	}

@@ -9,6 +9,7 @@ import (
 	"net"
 	"os"
 	"strconv"
+	"sync"
 
 	"github.com/carn181/faustlsp/logging"
 )
@@ -30,6 +31,7 @@ const (
 
 // Transport structure to handle reading from streams
 type Transport struct {
+	writeMu sync.Mutex
 	Type    TransportType   // client or server
 	Method  TransportMethod // type of stream
 	Scanner *bufio.Scanner  // reader (scanner)
@@ -109,6 +111,8 @@ func (t *Transport) Read() ([]byte, error) {
 // Writes JSON RPC message
 func (t *Transport) Write(msg []byte) error {
 	header := []byte("Content-Length: " + strconv.Itoa(len(msg)) + "\r\n\r\n")
+	t.writeMu.Lock()
+	defer t.writeMu.Unlock()
 	_, err := t.Writer.Write(append(header, msg...))
 	return err
 }
